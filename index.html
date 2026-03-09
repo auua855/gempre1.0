@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Gemini Window</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <!-- ========================================== -->
+    <!--            CSS (STYLES)                    -->
+    <!-- ========================================== -->
+    <style>
+        /* ダークモードのデザイン */
+        body {
+            font-family: sans-serif;
+            background: #121212;
+            color: #ffffff;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            /* スマホのバーの高さに合わせてぴったりにするよ */
+            overflow: hidden;
+            /* 画面全体の余計なスクロールをなくすよ */
+        }
+
+        #header {
+            background: #1e1e1e;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+            font-size: 18px;
+            position: sticky;
+            /* 上に固定するおまじないだね */
+            top: 0;
+            z-index: 50;
+        }
+
+        #chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .msg {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            line-height: 1.6;
+            font-size: 16px;
+            white-space: pre-wrap;
+            /* 改行を反映させる */
+        }
+
+        .user {
+            align-self: flex-end;
+            background: #2b5278;
+            /* 落ち着いた青 */
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        .ai {
+            align-self: flex-start;
+            background: #1e1e1e;
+            color: #eeeeee;
+            border-bottom-left-radius: 2px;
+            border: 1px solid #333;
+        }
+
+        /* ロード中のアニメーション関連 */
+        .loading-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #888;
+            font-size: 13px;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 3px solid #333;
+            border-top: 3px solid #888;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* 入力エリア周辺 */
+        #file-preview {
+            display: none;
+            padding: 8px 15px;
+            font-size: 12px;
+            color: #aaa;
+            background: #1a1a1a;
+            border-top: 1px solid #333;
+        }
+
+        #input-area {
+            background: #1e1e1e;
+            padding: 10px 15px;
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            border-top: 1px solid #333;
+        }
+
+        .icon-btn {
+            background: transparent;
+            color: #888;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .icon-btn.stop-mode {
+            color: #ff4444;
+        }
+
+        .icon-btn.stop-mode:hover {
+            background: #441111;
+            color: #ff6666;
+        }
+
+        textarea {
+            flex: 1;
+            background: #2d2d2d;
+            color: #ffffff;
+            border: 1px solid #444;
+            padding: 10px 12px;
+            border-radius: 20px;
+            outline: none;
+            resize: none;
+            max-height: 120px;
+            font-family: inherit;
+            font-size: 16px;
+            overflow-y: auto;
+        }
+
+        textarea::placeholder {
+            color: #888;
+        }
+
+        /* 紙飛行機アイコンのサイズ調整 */
+        .icon-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        /* 設定画面 */
+        #settings-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 100;
+            overflow-y: auto;
+        }
+
+        #settings-overlay input,
+        #settings-overlay textarea {
+            background: #2d2d2d;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 10px;
+            border-radius: 8px;
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+        }
+
+        /* タブ切り替えUI */
+        .tab-buttons {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #333;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            color: #888;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: color 0.2s, border-bottom 0.2s;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            border-bottom: 2px solid #fff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .token-counter {
+            font-size: 13px;
+            color: #aaa;
+            text-align: right;
+            margin-top: -10px;
+            margin-bottom: 15px;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ========================================== -->
+    <!--          HTML (UI LAYOUT)                  -->
+    <!-- ========================================== -->
+
+    <div id="header">
+        <div style="display: flex; align-items: baseline;">
+            <span id="ai-name-display" style="font-weight: bold; letter-spacing: 1px; font-size: 20px;">gemini</span>
+            <span id="char-count" style="font-size: 14px; color: #888; margin-left: 15px;">0 文字</span>
+        </div>
+        <div style="display: flex; gap: 5px;">
+            <button class="icon-btn" onclick="saveCurrentSessionHistory()" title="現在の会話履歴を保存枠に追加する">💾</button>
+            <button class="icon-btn" onclick="toggleSettings()" title="設定を開く">⚙️</button>
+        </div>
+    </div>
+
+    <div id="chat-container"></div>
+
+    <div id="file-preview">
+        <span id="file-name"></span>
+        <button onclick="clearFile()"
+            style="background:none; border:none; color:#ff4444; cursor:pointer; margin-left:10px;">✖</button>
+    </div>
+
+    <div id="cache-warning-chat"
+        style="display:none; background:#8a2b2b; border: 1px solid #ff4444; color:#ffdddd; padding:10px; font-size:13px; font-weight:bold; text-align:center; margin: 0 15px 10px 15px; border-radius: 8px;">
+        ⚠️ 現在のモデルとキャッシュが不一致です。このまま送信すると「毎回フル通信(高額)」になります。<br>
+        <a href="#" onclick="document.getElementById('settings-overlay').style.display='block'; return false;"
+            style="color:#ffccaa;">設定を開いてキャッシュを作り直してください！</a>
+    </div>
+
+    <div id="input-area">
+        <button class="icon-btn" onclick="document.getElementById('file-input').click()" title="ファイルを添付">
+            📎
+        </button>
+        <input type="file" id="file-input" style="display:none;" onchange="handleFileSelect()">
+
+        <textarea id="user-input" rows="1" placeholder="メッセージを入力..."></textarea>
+
+        <button class="icon-btn" onclick="pasteMetaInstruction()" title="メタ指示を貼り付ける">
+            📝
+        </button>
+        <button class="icon-btn" id="btn-send" onclick="sendMessage()" title="送信">
+            <svg viewBox="0 0 24 24">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
+            </svg>
+        </button>
+    </div>
+
+    <div id="settings-overlay">
+        <h2>設定と保存</h2>
+
+        <!-- タブ切り替えボタン -->
+        <div class="tab-buttons">
+            <button class="tab-btn active" onclick="switchSettingsTab('tab-settings', this)">設定</button>
+            <button class="tab-btn" onclick="switchSettingsTab('tab-save', this)" id="tab-btn-save">保存</button>
+        </div>
+
+        <!-- ＝＝＝＝ 設定タブ ＝＝＝＝ -->
+        <div id="tab-settings" class="tab-content active">
+            <label>APIキー:</label><br>
+            <input type="password" id="api-key"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+            <select id="model-select" onchange="window.checkCacheWarning && window.checkCacheWarning()"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+                <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (最高性能・高コスト)</option>
+                <option value="gemini-3-pro-preview">gemini-3-pro-preview (ひとつ前のPro)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (高性能・キャッシュ最適)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash (高速・圧倒的に安い！)</option>
+            </select><br>
+            <div id="cache-warning-settings"
+                style="display:none; background:#8a2b2b; border: 1px solid #ff4444; color:#ffdddd; padding:10px; border-radius:8px; margin-bottom:15px; font-size:13px; font-weight:bold;">
+                ⚠️ 選択中のモデルと現在のキャッシュが一致していません。<br>適用させるには下のボタンからキャッシュを作り直してください。
+            </div>
+            <label>AIの名前:</label><br>
+            <input type="text" id="ai-name-input" placeholder="gemini"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+            <label>ペルソナ設定 (System Instruction):</label><br>
+            <textarea id="persona-setting" rows="6"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;"></textarea>
+
+            <label>TTS (音声読み上げ) モデル:</label><br>
+            <select id="tts-model-select"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+                <option value="gemini-2.5-pro-preview-tts">gemini2.5proTTS</option>
+                <option value="gemini-2.5-flash-tts">gemini2.5flashTTS</option>
+            </select><br>
+
+            <label>TTS (音声読み上げ) ボイス:</label><br>
+            <select id="tts-voice-select"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 5px;">
+                <option value="Puck">Puck (男性/Upbeat)</option>
+                <option value="Zephyr">Zephyr (男性/Bright)</option>
+                <option value="Charon">Charon (男性/Informative)</option>
+                <option value="Kore">Kore (女性/Firm)</option>
+                <option value="Fenrir">Fenrir (男性/Excitable)</option>
+                <option value="Leda">Leda (女性/Youthful)</option>
+                <option value="Orus">Orus (男性/Firm)</option>
+                <option value="Aoede">Aoede (女性/Breezy)</option>
+                <option value="Callirhoe">Callirhoe (女性/Easy-going)</option>
+                <option value="Autonoe">Autonoe (女性/Bright)</option>
+                <option value="Enceladus">Enceladus (男性/Breathy)</option>
+                <option value="Iapetus">Iapetus (男性/Clear)</option>
+                <option value="Umbriel">Umbriel (男性/Easy-going)</option>
+                <option value="Algieba">Algieba (女性/Smooth)</option>
+                <option value="Despina">Despina (女性/Smooth)</option>
+                <option value="Erinome">Erinome (女性/Clear)</option>
+                <option value="Algenib">Algenib (男性/Gravelly)</option>
+                <option value="Rasalgethi">Rasalgethi (男性/Informative)</option>
+                <option value="Laomedeia">Laomedeia (女性/Upbeat)</option>
+                <option value="Achernar">Achernar (女性/Soft)</option>
+                <option value="Alnilam">Alnilam (女性/Firm)</option>
+                <option value="Schedar">Schedar (男性/Even)</option>
+                <option value="Gacrux">Gacrux (男性/Mature)</option>
+                <option value="Pulcherrima">Pulcherrima (女性/Forward)</option>
+            </select><br>
+
+            <label>TTS スタイル指示 (Style instructions):</label><br>
+            <input type="text" id="tts-style-input" placeholder="例: Read aloud in a warm and friendly tone:"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;"><br>
+
+            <hr style="border-color:#444; margin: 20px 0;">
+            <h3>コンテキストキャッシュ（長文・大容量ファイル節約用）</h3>
+            <p style="font-size:12px; color:#aaa; margin-top:0;">※会話ログや設定ファイルなどの重いデータをGemini側に記憶させ、毎回の通信費を劇的に節約します。（最低
+                約10万文字/32,768トークン以上 の重いデータがないとエラーになります）</p>
+            <div
+                style="background:#1a1a1a; padding:10px; border-radius:8px; margin-bottom:15px; border:1px solid #333;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <p id="cache-status-text" style="color: #ffaa00; font-size: 14px; margin:0; font-weight:bold;">
+                        現在のキャッシュ: なし</p>
+                    <button onclick="syncServerCaches()" id="btn-sync-cache"
+                        style="padding: 6px 10px; background: #2b5278; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">🔄
+                        サーバーのキャッシュを確認</button>
+                </div>
+
+                <div id="server-cache-list" style="margin-top: 10px; display: none;"></div>
+
+                <button onclick="deleteCache()" id="btn-delete-cache"
+                    style="display:none; width:100%; padding: 8px; background: #8a2b2b; color: white; border: none; border-radius: 6px; cursor: pointer;">PWA連携中のキャッシュを削除（無効化）</button>
+            </div>
+
+            <label>キャッシュに記憶させるファイル (GoogleドキュメントのPDF変換や画像など。複数追加可能):</label><br>
+            <input type="file" id="cache-file-input" multiple onchange="handleCacheFileSelect()"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 5px;">
+            <div id="cache-file-list" style="font-size: 13px; color: #ffffaa; margin-bottom: 15px; padding-left: 5px;">
+            </div>
+            <label>キャッシュに記憶させる追加テキスト (長文の会話ログなど):</label><br>
+            <textarea id="cache-text" rows="4" placeholder="ここに数万文字のテキストを直接貼り付けてもOK"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 5px;"></textarea>
+            <span id="cache-token-counter" class="token-counter">予想トークン数: 0</span>
+            <label>キャッシュを保持する期間:</label><br>
+            <select id="cache-ttl"
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+                <option value="86400s">24時間 (標準)</option>
+                <option value="3600s">1時間</option>
+                <option value="604800s">1週間</option>
+                <option value="2592000s">1ヶ月 (約30日)</option>
+                <option value="unlimited">無期限（保管料がずっとかかります）</option>
+            </select>
+            <button onclick="createCache()" id="btn-create-cache"
+                style="width:100%; padding: 12px; background: #2b7852; color: white; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px; font-weight:bold;">この内容でキャッシュを作成する</button>
+            <div id="cache-loading"
+                style="display:none; color:#ffffaa; font-size:14px; text-align:center; padding:10px; font-weight:bold;">
+                処理中... (ファイルが大きいと数分かかります)</div>
+
+            <hr style="border-color:#444; margin: 20px 0;">
+            <h3>システム管理</h3>
+            <button onclick="clearAudioCache()"
+                style="width:100%; padding: 10px; background: #8a6b2b; color: white; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px;">💾
+                音声キャッシュをすべて削除 (容量解放)</button>
+            <button onclick="clearHistory()"
+                style="width:100%; padding: 10px; background: #ff4444; color: white; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px;">🗑
+                会話履歴を画面から消去</button>
+        </div><!-- 閉じる tab-settings -->
+
+        <!-- ＝＝＝＝ 保存タブ (Persistent Storage) ＝＝＝＝ -->
+        <div id="tab-save" class="tab-content">
+            <h3 style="margin-top:0;">メタ指示 (ワンタッチ定型文)</h3>
+            <p style="font-size:12px; color:#aaa; margin-top:0;">入力欄の「📝」ボタンを押した時に自動入力されるテキストです。使うものを1つ選んでおけます。</p>
+
+            <div
+                style="background: #222; padding: 10px; border-radius: 8px; margin-bottom: 5px; border: 1px solid #444;">
+                <label style="display:flex; align-items:center; cursor:pointer;">
+                    <input type="radio" name="meta-select" value="0" checked style="margin-right:8px;">
+                    <span style="font-weight:bold;">メタ指示 1</span>
+                </label>
+                <textarea id="meta-text-1" rows="2" placeholder="例: 日本語で、親しみやすいトーンで返答して"
+                    style="background: #111; color: #fff; border: 1px solid #555; padding: 8px; border-radius: 6px; width: 100%; box-sizing: border-box; margin-top: 5px; font-size: 13px;"></textarea>
+            </div>
+
+            <div
+                style="background: #222; padding: 10px; border-radius: 8px; margin-bottom: 5px; border: 1px solid #444;">
+                <label style="display:flex; align-items:center; cursor:pointer;">
+                    <input type="radio" name="meta-select" value="1" style="margin-right:8px;">
+                    <span style="font-weight:bold;">メタ指示 2</span>
+                </label>
+                <textarea id="meta-text-2" rows="2" placeholder="..."
+                    style="background: #111; color: #fff; border: 1px solid #555; padding: 8px; border-radius: 6px; width: 100%; box-sizing: border-box; margin-top: 5px; font-size: 13px;"></textarea>
+            </div>
+
+            <div
+                style="background: #222; padding: 10px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #444;">
+                <label style="display:flex; align-items:center; cursor:pointer;">
+                    <input type="radio" name="meta-select" value="2" style="margin-right:8px;">
+                    <span style="font-weight:bold;">メタ指示 3</span>
+                </label>
+                <textarea id="meta-text-3" rows="2" placeholder="..."
+                    style="background: #111; color: #fff; border: 1px solid #555; padding: 8px; border-radius: 6px; width: 100%; box-sizing: border-box; margin-top: 5px; font-size: 13px;"></textarea>
+            </div>
+
+            <hr style="border-color:#444; margin: 20px 0;">
+
+            <h3 style="margin-top:0;">キャッシュ一時保存枠</h3>
+            <p style="font-size:12px; color:#aaa; margin-top:0;">長文の背景設定やメモなどをスマホ内にずっと残しておける枠です。</p>
+            <textarea id="persistent-cache-text" rows="6" placeholder="ずっと残しておきたい長文テキスト..."
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 5px; height: 150px;"></textarea>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button onclick="pasteToCacheInput('persistent-cache-text')"
+                    style="flex:1; padding: 10px; background: #2b5278; color: white; border: none; border-radius: 8px; cursor: pointer;">✏️
+                    キャッシュ作成枠に貼り付け</button>
+                <button onclick="clearPersistentStorage('persistent-cache-text')"
+                    style="background:none; border:none; color:#ff4444; cursor:pointer;" title="この枠の内容を削除する">✖
+                    クリア</button>
+            </div>
+
+            <hr style="border-color:#444; margin: 20px 0;">
+
+            <h3 style="margin-top:0;">会話履歴保存枠</h3>
+            <p style="font-size:12px; color:#aaa; margin-top:0;">右上の「💾」ボタンを押すと、ここまでの会話が一番下に追加保存されます。</p>
+            <textarea id="persistent-history-text" rows="6" placeholder="過去の会話履歴ストック..."
+                style="background: #2d2d2d; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 5px; height: 150px;"></textarea>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button onclick="pasteToCacheInput('persistent-history-text')"
+                    style="flex:1; padding: 10px; background: #2b5278; color: white; border: none; border-radius: 8px; cursor: pointer;">✏️
+                    キャッシュ作成枠に貼り付け</button>
+                <button onclick="clearPersistentStorage('persistent-history-text')"
+                    style="background:none; border:none; color:#ff4444; cursor:pointer;" title="この枠の内容を削除する">✖
+                    クリア</button>
+            </div>
+        </div><!-- 閉じる tab-save -->
+
+        <!-- 共通ボタン -->
+        <button onclick="saveSettings()"
+            style="width:100%; padding: 15px; background: #2b5278; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight:bold;">保存して閉じる</button>
+        <button onclick="document.getElementById('settings-overlay').style.display='none'"
+            style="width:100%; padding: 10px; background: #444; color: white; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px;">ただ戻る（保存しない）</button>
+        <div style="text-align: center; color: #666; font-size: 12px; margin-top: 15px;">Ver 2.8</div>
+    </div>
+
+    <script type="importmap">
+  {
+    "imports": {
+      "@google/generative-ai": "https://esm.run/@google/generative-ai"
+    }
+  }
+</script>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "@google/generative-ai";
+
+        // ==========================================
+        //          JAVASCRIPT LOGIC
+        // ==========================================
+
+        // --- 状態管理 (State Management) ---
+        const AppState = {
+            selectedFile: null,
+            totalCharCount: 0,
+            chatSession: null,
+            chatHistory: [],
+            settings: {
+                apiKey: '',
+                persona: '',
+                model: 'gemini-3.1-pro-preview',
+                ttsModel: 'gemini-2.5-pro-preview-tts',
+                ttsVoice: 'Puck',
+                ttsStyle: 'Read aloud in a warm and friendly tone: ',
+                aiName: 'gemini'
+            },
+            persistentCacheText: '',
+            persistentHistoryText: '',
+            metaTexts: ['', '', ''],
+            activeMetaIndex: 0
+        };
+
+        // DOM要素のキャッシュ
+        const Elements = {
+            chatContainer: document.getElementById('chat-container'),
+            textarea: document.getElementById('user-input')
+        };
+
+        // Service Workerの登録
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./service-worker.js')
+                .then(reg => console.log('SW registered!', reg))
+                .catch(err => console.log('SW registration failed: ', err));
+        }
+
+        // --- 初期化ロジック (Initialization) ---
+        const AppInit = {
+            loadSettings() {
+                AppState.settings.apiKey = localStorage.getItem('gemini_api_key') || '';
+                AppState.settings.persona = localStorage.getItem('gemini_persona') || '';
+                AppState.settings.model = localStorage.getItem('gemini_model') || 'gemini-3.1-pro-preview';
+                AppState.settings.ttsModel = localStorage.getItem('gemini_tts_model') || 'gemini-2.5-pro-preview-tts';
+                AppState.settings.ttsVoice = localStorage.getItem('gemini_tts_voice') || 'Puck';
+                AppState.settings.ttsStyle = localStorage.getItem('gemini_tts_style') || 'Read aloud in a warm and friendly tone: ';
+                AppState.settings.aiName = localStorage.getItem('gemini_ai_name') || 'gemini';
+                AppState.totalCharCount = parseInt(localStorage.getItem('gemini_char_count'), 10) || 0;
+
+                // タブ用永続テキストの読み込み
+                AppState.persistentCacheText = localStorage.getItem('gemini_persistent_cache') || '';
+                AppState.persistentHistoryText = localStorage.getItem('gemini_persistent_history') || '';
+
+                try {
+                    AppState.metaTexts = JSON.parse(localStorage.getItem('gemini_meta_texts')) || ['', '', ''];
+                } catch { AppState.metaTexts = ['', '', '']; }
+                AppState.activeMetaIndex = parseInt(localStorage.getItem('gemini_meta_index')) || 0;
+
+                // UIへ反映
+                document.getElementById('api-key').value = AppState.settings.apiKey;
+                document.getElementById('persona-setting').value = AppState.settings.persona;
+                document.getElementById('model-select').value = AppState.settings.model;
+                document.getElementById('tts-model-select').value = AppState.settings.ttsModel;
+                document.getElementById('tts-voice-select').value = AppState.settings.ttsVoice;
+                document.getElementById('tts-style-input').value = AppState.settings.ttsStyle;
+                document.getElementById('ai-name-input').value = AppState.settings.aiName;
+                document.getElementById('ai-name-display').innerText = AppState.settings.aiName;
+                document.getElementById('persistent-cache-text').value = AppState.persistentCacheText;
+                document.getElementById('persistent-history-text').value = AppState.persistentHistoryText;
+
+                // メタ指示のUI反映
+                document.getElementById('meta-text-1').value = AppState.metaTexts[0] || '';
+                document.getElementById('meta-text-2').value = AppState.metaTexts[1] || '';
+                document.getElementById('meta-text-3').value = AppState.metaTexts[2] || '';
+                const activeRadio = document.querySelector(`input[name="meta-select"][value="${AppState.activeMetaIndex}"]`);
+                if (activeRadio) activeRadio.checked = true;
+                document.title = `${AppState.settings.aiName} Window`;
+            }
+        };
+
+        // 初期実行
+        AppInit.loadSettings();
+
+        // （※以下の変数は一箇所で管理する `AppState` に移行しました）
+        if (window.updateCacheUI) window.updateCacheUI();
+        loadHistory();
+        updateCharCount();
+
+        // ==========================================
+        //  UI & 設定 (UI & Settings)
+        // ==========================================
+
+        // 入力欄の高さ自動調整
+        const textarea = document.getElementById('user-input');
+        textarea.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        // キャッシュテキストの推定トークン数計算
+        const cacheTextarea = document.getElementById('cache-text');
+        cacheTextarea.addEventListener('input', function () {
+            const charCount = this.value.length;
+            const estimatedTokens = charCount * 2;
+            document.getElementById('cache-token-counter').innerText = `予想トークン数: ${estimatedTokens.toLocaleString()}`;
+        });
+
+        window.toggleSettings = () => {
+            const overlay = document.getElementById('settings-overlay');
+            overlay.style.display = overlay.style.display === 'block' ? 'none' : 'block';
+        };
+
+        window.switchSettingsTab = (tabId, btn) => {
+            // タブボタンの切り替え
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            // コンテンツの切り替え
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+        };
+
+        window.pasteMetaInstruction = () => {
+            const index = AppState.activeMetaIndex;
+            const textToPaste = AppState.metaTexts[index];
+            if (!textToPaste) {
+                alert("選択されているメタ指示が空です。設定の「保存」タブから入力してください。");
+                return;
+            }
+            const inputEl = document.getElementById('user-input');
+            const currentVal = inputEl.value;
+
+            // ユーザー指定通り「一番最後」に貼り付ける
+            if (currentVal.length > 0 && !currentVal.endsWith('\n')) {
+                inputEl.value = currentVal + '\n\n' + textToPaste;
+            } else {
+                inputEl.value = currentVal + textToPaste;
+            }
+
+            inputEl.dispatchEvent(new Event('input')); // 高さを自動調整
+            inputEl.focus();
+        };
+
+        window.saveCurrentSessionHistory = () => {
+            if (AppState.chatHistory.length === 0) {
+                alert("保存する会話履歴がありません！");
+                return;
+            }
+
+            // 履歴をテキストフォーマットに変換
+            let sessionText = `\n\n--- [保存日時: ${new Date().toLocaleString()}] ---\n`;
+            AppState.chatHistory.forEach(msg => {
+                const roleName = msg.role === 'user' ? 'User' : AppState.settings.aiName;
+                sessionText += `【${roleName}】\n${msg.parts[0].text}\n\n`;
+            });
+
+            // StateとUIを更新
+            AppState.persistentHistoryText += sessionText;
+            document.getElementById('persistent-history-text').value = AppState.persistentHistoryText;
+            localStorage.setItem('gemini_persistent_history', AppState.persistentHistoryText);
+
+            // 保存タブを開いて見せる
+            window.toggleSettings();
+            window.switchSettingsTab('tab-save', document.getElementById('tab-btn-save'));
+        };
+
+        window.pasteToCacheInput = (sourceId) => {
+            const sourceText = document.getElementById(sourceId).value;
+            const targetEl = document.getElementById('cache-text');
+            if (!sourceText) return;
+
+            targetEl.value = (targetEl.value + "\n\n" + sourceText).trim();
+            // 入力イベントを発火させてトークン数を更新
+            targetEl.dispatchEvent(new Event('input'));
+
+            // 設定タブに戻って一番下（キャッシュ欄）までスクロールさせる
+            window.switchSettingsTab('tab-settings', document.querySelector('.tab-btn:first-child'));
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.clearPersistentStorage = (sourceId) => {
+            if (!confirm("この枠の保存テキストをすべて削除しますか？\n（元には戻せません）")) return;
+
+            document.getElementById(sourceId).value = '';
+            if (sourceId === 'persistent-cache-text') {
+                AppState.persistentCacheText = '';
+                localStorage.setItem('gemini_persistent_cache', '');
+            } else if (sourceId === 'persistent-history-text') {
+                AppState.persistentHistoryText = '';
+                localStorage.setItem('gemini_persistent_history', '');
+            }
+        };
+
+        window.saveSettings = () => {
+            localStorage.setItem('gemini_api_key', document.getElementById('api-key').value);
+            localStorage.setItem('gemini_persona', document.getElementById('persona-setting').value);
+            localStorage.setItem('gemini_model', document.getElementById('model-select').value);
+            localStorage.setItem('gemini_tts_model', document.getElementById('tts-model-select').value);
+            localStorage.setItem('gemini_tts_voice', document.getElementById('tts-voice-select').value);
+            localStorage.setItem('gemini_tts_style', document.getElementById('tts-style-input').value);
+
+            // タブのテキストエリアも保存
+            localStorage.setItem('gemini_persistent_cache', document.getElementById('persistent-cache-text').value);
+            localStorage.setItem('gemini_persistent_history', document.getElementById('persistent-history-text').value);
+
+            // メタ指示の保存
+            const m1 = document.getElementById('meta-text-1').value;
+            const m2 = document.getElementById('meta-text-2').value;
+            const m3 = document.getElementById('meta-text-3').value;
+            localStorage.setItem('gemini_meta_texts', JSON.stringify([m1, m2, m3]));
+
+            const selectedMeta = document.querySelector('input[name="meta-select"]:checked');
+            if (selectedMeta) {
+                localStorage.setItem('gemini_meta_index', selectedMeta.value);
+            }
+
+            // 更新された設定をAppStateにも反映
+            AppInit.loadSettings();
+
+            if (window.checkCacheWarning) window.checkCacheWarning();
+
+            AppState.chatSession = null;
+            toggleSettings();
+        };
+
+        window.clearHistory = () => {
+            if (confirm('会話履歴をすべて消去しますか？')) {
+                localStorage.removeItem('gemini_chat_history');
+                localStorage.removeItem('gemini_char_count');
+                AppState.chatHistory = [];
+                document.getElementById('chat-container').innerHTML = '';
+                AppState.chatSession = null;
+                AppState.totalCharCount = 0;
+                updateCharCount();
+                alert('履歴を消去しました');
+                toggleSettings();
+            }
+        };
+
+        // ==========================================
+        //  ファイル処理 (File Handling)
+        // ==========================================
+
+        window.handleFileSelect = () => {
+            const input = document.getElementById('file-input');
+            if (input.files.length > 0) {
+                AppState.selectedFile = input.files[0];
+                document.getElementById('file-name').innerText = `添付: ${AppState.selectedFile.name}`;
+                document.getElementById('file-preview').style.display = 'block';
+            }
+        };
+
+        window.clearFile = () => {
+            AppState.selectedFile = null;
+            document.getElementById('file-input').value = '';
+            document.getElementById('file-preview').style.display = 'none';
+        };
+
+        // ==========================================
+        //  API通信・コアロジック (API & Core Logic)
+        // ==========================================
+
+        window.sendMessage = async () => {
+            // すでに生成中ならキャンセル処理として働く
+            if (AppState.chatAbortController) {
+                AppState.chatAbortController.abort();
+                return;
+            }
+
+            const apiKey = AppState.settings.apiKey;
+            const persona = AppState.settings.persona;
+            const userText = Elements.textarea.value.trim();
+
+            if (!apiKey || (!userText && !AppState.selectedFile)) {
+                return;
+            }
+
+            // ユーザーのメッセージを表示
+            let displayMsg = userText;
+            if (AppState.selectedFile) displayMsg = `[📎 ${AppState.selectedFile.name}]\n` + displayMsg;
+            addMessage(displayMsg, 'user');
+
+            // ユーザーの入力文字数を加算
+            AppState.totalCharCount += userText.length;
+            updateCharCount();
+
+            // 入力欄をリセット
+            Elements.textarea.value = '';
+            Elements.textarea.style.height = 'auto';
+
+            // 送信ボタンを停止ボタン(■)に変更
+            const btnSend = document.getElementById('btn-send');
+            btnSend.innerHTML = `■`;
+            btnSend.classList.add('stop-mode');
+
+            AppState.chatAbortController = new AbortController();
+
+            // ロード中表示を追加
+            const loadingId = 'loading-' + Date.now();
+            addLoading(loadingId);
+
+            try {
+                const selModel = AppState.settings.model;
+                const caches = window.getCaches ? window.getCaches() : {};
+                const activeCache = caches[`models/${selModel}`];
+                const activeCacheName = activeCache ? activeCache.name : null;
+                const activeCacheModel = activeCache ? `models/${selModel}` : null;
+
+                let aiText = "";
+
+                // ① キャッシュ存在時 ＆ モデルがキャッシュ作成時と一致している場合は REST API で送信
+                if (activeCacheName && activeCacheModel && `models/${selModel}` === activeCacheModel) {
+                    let reqParts = [];
+
+                    if (AppState.selectedFile) {
+                        if (AppState.selectedFile.type.startsWith('image/') || AppState.selectedFile.type === 'application/pdf') {
+                            const base64 = await fileToBase64(AppState.selectedFile);
+                            reqParts.push({ inlineData: { data: base64, mimeType: AppState.selectedFile.type } });
+                        } else {
+                            const textContent = await fileToText(AppState.selectedFile);
+                            reqParts.push({ text: `\n\n--- 添付ファイル (${AppState.selectedFile.name}) の内容 ---\n${textContent}` });
+                        }
+                    }
+                    if (userText) {
+                        reqParts.push({ text: userText });
+                    } else if (AppState.selectedFile) {
+                        reqParts.push({ text: `(ファイル添付: ${AppState.selectedFile.name})` });
+                    }
+
+                    const formattedHistory = AppState.chatHistory.map(msg => ({
+                        role: msg.role === 'ai' || msg.role === 'model' ? 'model' : 'user',
+                        parts: msg.parts
+                    }));
+
+                    const reqBody = {
+                        cachedContent: activeCacheName,
+                        contents: [
+                            ...formattedHistory,
+                            { role: "user", parts: reqParts }
+                        ]
+                    };
+
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${activeCacheModel}:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(reqBody),
+                        signal: AppState.chatAbortController.signal
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok) {
+                        if (data.error && data.error.message.includes("not found")) {
+                            throw new Error("キャッシュの期限切れか削除済みです。設定から再度作成してください。\n詳細: " + data.error.message);
+                        }
+                        throw new Error(data.error ? data.error.message : "APIエラー");
+                    }
+                    aiText = data.candidates[0].content.parts[0].text;
+                } else {
+                    // ② キャッシュが無い、もしくはモデルが合わない場合は REST API 方式で直接送信
+                    if (activeCacheName) {
+                        console.warn("モデルが変わったため現在のキャッシュは無視されます");
+                    }
+
+                    let nonCacheReqParts = [];
+                    if (AppState.selectedFile) {
+                        if (AppState.selectedFile.type.startsWith('image/') || AppState.selectedFile.type === 'application/pdf') {
+                            const base64 = await fileToBase64(AppState.selectedFile);
+                            nonCacheReqParts.push({ inlineData: { data: base64, mimeType: AppState.selectedFile.type } });
+                        } else {
+                            const textContent = await fileToText(AppState.selectedFile);
+                            nonCacheReqParts.push({ text: `\n\n--- 添付ファイル (${AppState.selectedFile.name}) の内容 ---\n${textContent}` });
+                        }
+                    }
+
+                    if (userText) {
+                        nonCacheReqParts.push({ text: userText });
+                    } else if (AppState.selectedFile) {
+                        nonCacheReqParts.push({ text: `(ファイル添付: ${AppState.selectedFile.name})` });
+                    }
+
+                    // REST用に履歴を整形 (roleは user か model)
+                    const nonCacheFormattedHistory = AppState.chatHistory.map(msg => ({
+                        role: msg.role === 'ai' || msg.role === 'model' ? 'model' : 'user',
+                        parts: msg.parts
+                    }));
+
+                    const nonCacheReqBody = {
+                        contents: [
+                            ...nonCacheFormattedHistory,
+                            { role: "user", parts: nonCacheReqParts }
+                        ]
+                    };
+
+                    if (persona) {
+                        nonCacheReqBody.systemInstruction = {
+                            parts: [{ text: persona }]
+                        };
+                    }
+
+                    const nonCacheRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${selModel}:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(nonCacheReqBody),
+                        signal: AppState.chatAbortController.signal
+                    });
+
+                    const nonCacheData = await nonCacheRes.json();
+                    if (!nonCacheRes.ok) throw new Error(nonCacheData.error ? nonCacheData.error.message : "APIエラー");
+
+                    aiText = nonCacheData.candidates[0].content.parts[0].text;
+                }
+
+                removeLoading(loadingId);
+
+                // 日時フォーマット生成
+                const now = new Date();
+                const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日　${now.getHours()}時${now.getMinutes()}分`;
+
+                // UI表示用には日付を渡すが、AIの履歴には渡さない
+                addMessage(aiText, 'ai', dateStr);
+
+                // 履歴配列を更新 (Geminiのhistory形式に合わせる)
+                // ユーザー送信分
+                // 画像データなどはlocalStorageに入らないので、簡易的にテキストのみ保存
+                // 本来は画像もBase64で保存できるが容量制限があるため、ここではテキスト履歴の維持を優先
+
+                // ユーザーのメッセージ（表示用テキストベース）
+                let userHistoryText = userText;
+                if (AppState.selectedFile) userHistoryText = `[📎 ${AppState.selectedFile.name}]\n` + userHistoryText;
+
+                AppState.chatHistory.push({
+                    role: 'user',
+                    parts: [{ text: userHistoryText }]
+                });
+
+                // AIの返信履歴（純粋な回答のみ）
+                AppState.chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: aiText }],
+                    timestamp: dateStr // 内部保存用として外側に持たせる
+                });
+
+                // AIの返信文字数を加算
+                AppState.totalCharCount += aiText.length;
+                updateCharCount();
+
+                // ファイルの添付状態をクリア
+                clearFile();
+
+                // 履歴を保存
+                saveHistory();
+
+            } catch (error) {
+                removeLoading(loadingId);
+
+                if (error.name === 'AbortError') {
+                    addMessage('【キャンセルされました】', 'ai');
+                    return;
+                }
+
+                // 詳細なエラー表示
+                let errorDtl = error.message;
+                if (!errorDtl || errorDtl === "Failed to fetch") {
+                    errorDtl += ` (Name: ${error.name}, Code: ${error.code})`;
+                }
+                addMessage('エラーみたいだね：' + errorDtl + '\n\n【デバッグ情報】\n' + (error.stack || String(error)), 'ai');
+            } finally {
+                // UI状態を元に戻す
+                if (AppState.chatAbortController) {
+                    AppState.chatAbortController = null;
+                    const btnSend = document.getElementById('btn-send');
+                    btnSend.innerHTML = `<svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>`;
+                    btnSend.classList.remove('stop-mode');
+                }
+            }
+        };
+
+
+
+        // ==========================================
+        //  UI表示・履歴管理 (UI & History Helpers)
+        // ==========================================
+
+        function addMessage(text, sender, dateText = null) {
+            const div = document.createElement('div');
+            div.className = `msg ${sender}`;
+
+            // 日時要素（もしあれば）
+            if (dateText) {
+                const dateDiv = document.createElement('div');
+                dateDiv.style.cssText = 'font-size: 11px; color: #888; margin-bottom: 5px;';
+                dateDiv.innerText = dateText;
+                div.appendChild(dateDiv);
+            }
+
+            // テキスト部分
+            const textSpan = document.createElement('span');
+            textSpan.innerText = text;
+            div.appendChild(textSpan);
+
+            // AIのメッセージなら読み上げボタンと再生成ボタンを付ける
+            if (sender === 'ai') {
+                const btnBox = document.createElement('div');
+                btnBox.style.cssText = 'float: right; margin-left: 10px; display: flex; gap: 8px; align-items: center;';
+
+                // 再生成ボタン (⋮)
+                const regenBtn = document.createElement('button');
+                regenBtn.innerHTML = '⋮';
+                regenBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 18px; color: #aaa; padding: 0;';
+                regenBtn.title = 'この返答を再生成する';
+                regenBtn.onclick = () => regenerateLastMessage(div, text);
+                btnBox.appendChild(regenBtn);
+
+                // TTSボタン (🔊)
+                const ttsBtn = document.createElement('button');
+                ttsBtn.innerHTML = '🔊';
+                ttsBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 18px; opacity: 0.7; padding: 0;';
+                ttsBtn.title = '音声で読み上げる（課金発生）';
+                ttsBtn.onclick = () => playTTS(text, ttsBtn);
+                btnBox.appendChild(ttsBtn);
+
+                div.appendChild(btnBox);
+            } else if (sender === 'user') {
+                // ユーザーのメッセージなら「再送信」ボタンを付ける
+                const btnBox = document.createElement('div');
+                btnBox.style.cssText = 'margin-top: 5px; text-align: right;';
+
+                const resendBtn = document.createElement('button');
+                resendBtn.innerHTML = '↺';
+                resendBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 16px; color: rgba(255,255,255,0.5); padding: 0;';
+                resendBtn.title = 'このメッセージをもう一度送信する（エラー時などに便利です）';
+                resendBtn.onclick = () => resendUserMessage(text);
+                btnBox.appendChild(resendBtn);
+
+                div.appendChild(btnBox);
+            }
+
+            Elements.chatContainer.appendChild(div);
+            Elements.chatContainer.scrollTop = Elements.chatContainer.scrollHeight;
+        }
+
+        function saveHistory() {
+            localStorage.setItem('gemini_chat_history', JSON.stringify(AppState.chatHistory));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('gemini_chat_history');
+            if (saved) {
+                AppState.chatHistory = JSON.parse(saved);
+                // 画面に復元
+                for (const msg of AppState.chatHistory) {
+                    // msg = { role: 'user' | 'model', parts: [{ text: '...' }], timestamp: '...' }
+                    const text = msg.parts[0].text;
+                    const sender = msg.role === 'user' ? 'user' : 'ai';
+                    const msgDate = msg.timestamp || null;
+
+                    // addMessageを使うと二重に履歴に追加されてしまうので、直接DOM操作するかフラグで制御
+                    const div = document.createElement('div');
+                    div.className = `msg ${sender}`;
+
+                    if (msgDate) {
+                        const dateDiv = document.createElement('div');
+                        dateDiv.style.cssText = 'font-size: 11px; color: #888; margin-bottom: 5px;';
+                        dateDiv.innerText = msgDate;
+                        div.appendChild(dateDiv);
+                    }
+
+                    const textSpan = document.createElement('span');
+                    textSpan.innerText = text;
+                    div.appendChild(textSpan);
+
+                    if (sender === 'ai') {
+                        const btnBox = document.createElement('div');
+                        btnBox.style.cssText = 'float: right; margin-left: 10px; display: flex; gap: 8px; align-items: center;';
+
+                        const regenBtn = document.createElement('button');
+                        regenBtn.innerHTML = '⋮';
+                        regenBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 18px; color: #aaa; padding: 0;';
+                        regenBtn.title = 'この返答を再生成する';
+                        regenBtn.onclick = () => regenerateLastMessage(div, text);
+                        btnBox.appendChild(regenBtn);
+
+                        const ttsBtn = document.createElement('button');
+                        ttsBtn.innerHTML = '🔊';
+                        ttsBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 18px; opacity: 0.7; padding: 0;';
+                        ttsBtn.title = '音声で読み上げる（課金発生）';
+                        ttsBtn.onclick = () => playTTS(text, ttsBtn);
+                        btnBox.appendChild(ttsBtn);
+
+                        div.appendChild(btnBox);
+                    } else if (sender === 'user') {
+                        const btnBox = document.createElement('div');
+                        btnBox.style.cssText = 'margin-top: 5px; text-align: right;';
+
+                        const resendBtn = document.createElement('button');
+                        resendBtn.innerHTML = '↺';
+                        resendBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 16px; color: rgba(255,255,255,0.5); padding: 0;';
+                        resendBtn.title = 'このメッセージをもう一度送信する';
+                        resendBtn.onclick = () => resendUserMessage(text);
+                        btnBox.appendChild(resendBtn);
+
+                        div.appendChild(btnBox);
+                    }
+
+                    Elements.chatContainer.appendChild(div);
+                }
+                Elements.chatContainer.scrollTop = Elements.chatContainer.scrollHeight;
+            }
+        }
+
+        function addLoading(id) {
+            const div = document.createElement('div');
+            div.className = 'ai loading-container msg';
+            div.id = id;
+            div.style.padding = '8px 16px';
+            div.innerHTML = `<div class="spinner"></div><span>応答中...</span>`;
+            Elements.chatContainer.appendChild(div);
+            Elements.chatContainer.scrollTop = Elements.chatContainer.scrollHeight;
+        }
+
+        function removeLoading(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // 文字数表示を更新
+        function updateCharCount() {
+            document.getElementById('char-count').innerText = `${AppState.totalCharCount} 文字`;
+            localStorage.setItem('gemini_char_count', AppState.totalCharCount.toString());
+        }
+
+        // ファイル読み込み用の補助関数
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        function fileToText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsText(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // ==========================================
+        // キャッシュ関連の処理
+        // ==========================================
+        let cacheFilesArray = [];
+
+        window.handleCacheFileSelect = () => {
+            const input = document.getElementById('cache-file-input');
+            for (let i = 0; i < input.files.length; i++) {
+                // 重複チェック（名前とサイズが同じなら弾く）
+                const exists = cacheFilesArray.some(f => f.name === input.files[i].name && f.size === input.files[i].size);
+                if (!exists) {
+                    cacheFilesArray.push(input.files[i]);
+                }
+            }
+            input.value = ""; // 入力をリセット（同じファイルを再度選べるように）
+            window.updateCacheFileList();
+        };
+
+        window.updateCacheFileList = () => {
+            const listEl = document.getElementById('cache-file-list');
+            listEl.innerHTML = "";
+            cacheFilesArray.forEach((f, index) => {
+                const div = document.createElement('div');
+                div.style.marginBottom = "5px";
+                div.innerText = `📎 ${f.name} `;
+                const del = document.createElement('span');
+                del.innerText = "✖";
+                del.style.cursor = "pointer";
+                del.style.color = "#ff4444";
+                del.style.marginLeft = "10px";
+                del.onclick = () => {
+                    cacheFilesArray.splice(index, 1);
+                    window.updateCacheFileList();
+                };
+                div.appendChild(del);
+                listEl.appendChild(div);
+            });
+        };
+        window.getCaches = () => {
+            // マイグレーション（古い単一キャッシュの形式を使っていた場合、辞書型に変換する）
+            let caches = JSON.parse(localStorage.getItem('gemini_caches') || "{}");
+            const oldName = localStorage.getItem('gemini_cached_content_name');
+            const oldModel = localStorage.getItem('gemini_cached_model');
+            if (oldName && oldModel && !caches[oldModel]) {
+                caches[oldModel] = {
+                    name: oldName,
+                    expireTime: localStorage.getItem('gemini_cached_expire'),
+                    meta: JSON.parse(localStorage.getItem('gemini_cached_meta') || "{}")
+                };
+                localStorage.setItem('gemini_caches', JSON.stringify(caches));
+                // Delete old keys to prevent re-migration
+                localStorage.removeItem('gemini_cached_content_name');
+                localStorage.removeItem('gemini_cached_model');
+                localStorage.removeItem('gemini_cached_expire');
+                localStorage.removeItem('gemini_cached_meta');
+            }
+            return caches;
+        };
+
+        window.updateCacheUI = () => {
+            const currentModel = document.getElementById('model-select').value;
+            const caches = window.getCaches();
+            const activeCache = caches[`models/${currentModel}`];
+
+            const cacheStatusEl = document.getElementById('cache-status-text');
+            const btnDel = document.getElementById('btn-delete-cache');
+            if (cacheStatusEl) {
+                if (activeCache && activeCache.name) {
+                    const date = new Date(activeCache.expireTime);
+                    let metaText = "";
+                    try {
+                        const meta = activeCache.meta;
+                        if (meta) {
+                            let items = [];
+                            if (meta.files && meta.files.length > 0) items.push(`添付: ${meta.files.join(', ')}`);
+                            if (meta.hasText) items.push(`追加テキストあり`);
+                            if (items.length > 0) metaText = `<br><span style="color:#ddd; font-weight:normal; font-size:12px;">【内容】${items.join(' / ')}</span>`;
+                        }
+                    } catch (e) { }
+
+                    cacheStatusEl.innerHTML = `現在のキャッシュ: 有効 (期限: ${date.toLocaleString()})${metaText}`;
+                    cacheStatusEl.style.color = "#aaffaa";
+                    btnDel.style.display = "block";
+                } else {
+                    cacheStatusEl.innerHTML = `現在のキャッシュ: なし`;
+                    cacheStatusEl.style.color = "#ffaa00";
+                    btnDel.style.display = "none";
+                }
+            }
+            if (window.checkCacheWarning) window.checkCacheWarning();
+        };
+
+        window.checkCacheWarning = () => {
+            // 現在のモデルにキャッシュが存在しない場合、かつ全体として何らかの別モデルのキャッシュが存在する場合は警告を出す
+            const currentModel = document.getElementById('model-select').value;
+            const caches = window.getCaches();
+            const hasAnyCache = Object.keys(caches).length > 0;
+            const hasCurrentCache = caches[`models/${currentModel}`] !== undefined;
+
+            const warningSettings = document.getElementById('cache-warning-settings');
+            const warningChat = document.getElementById('cache-warning-chat');
+
+            if (hasAnyCache && !hasCurrentCache) {
+                if (warningSettings) warningSettings.style.display = 'block';
+                if (warningChat) warningChat.style.display = 'block';
+            } else {
+                if (warningSettings) warningSettings.style.display = 'none';
+                if (warningChat) warningChat.style.display = 'none';
+            }
+        };
+
+        window.deleteCache = async () => {
+            const currentModel = document.getElementById('model-select').value;
+            const caches = window.getCaches();
+            const activeCache = caches[`models/${currentModel}`];
+            const apiKey = document.getElementById('api-key').value || localStorage.getItem('gemini_api_key');
+
+            if (!activeCache || !activeCache.name || !apiKey) {
+                if (caches[`models/${currentModel}`]) {
+                    delete caches[`models/${currentModel}`];
+                    localStorage.setItem('gemini_caches', JSON.stringify(caches));
+                }
+                window.updateCacheUI();
+                return;
+            }
+            if (!confirm(`現在選択中のモデル（${currentModel}）のキャッシュを完全に削除（無効化）しますか？\n※他のモデルのキャッシュは消えません。`)) return;
+
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${activeCache.name}?key=${apiKey}`, { method: 'DELETE' });
+                if (!res.ok) {
+                    const data = await res.json();
+                    if (data.error && data.error.code !== 404) {
+                        throw new Error(data.error.message || "キャッシュ削除APIエラー");
+                    }
+                }
+            } catch (e) { console.error(e); }
+
+            delete caches[`models/${currentModel}`];
+            localStorage.setItem('gemini_caches', JSON.stringify(caches));
+            alert("現在のモデルのキャッシュを削除しました。");
+            window.updateCacheUI();
+
+            // サーバー同期リストが開いていたら再描画する
+            if (document.getElementById('server-cache-list').style.display === 'block') {
+                window.syncServerCaches();
+            }
+        };
+
+        // サーバー上のキャッシュを直接確認する機能
+        window.syncServerCaches = async () => {
+            const apiKey = document.getElementById('api-key').value || localStorage.getItem('gemini_api_key');
+            if (!apiKey) return alert("APIキーを設定してください。");
+
+            const listContainer = document.getElementById('server-cache-list');
+            const syncBtn = document.getElementById('btn-sync-cache');
+
+            syncBtn.innerText = "🔄 取得中...";
+            syncBtn.disabled = true;
+            listContainer.style.display = 'block';
+            listContainer.innerHTML = '<div style="color: #ccc; font-size: 13px; text-align: center;">サーバーに問い合わせ中...</div>';
+
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/cachedContents?key=${apiKey}`, {
+                    method: 'GET'
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error ? data.error.message : "キャッシュ一覧の取得に失敗しました");
+                }
+
+                if (!data.cachedContents || data.cachedContents.length === 0) {
+                    listContainer.innerHTML = '<div style="color: #88ff88; font-size: 13px; text-align: center; padding: 10px; background: #113311; border-radius: 4px;">✅ サーバー上に生きているキャッシュはありません。（課金は発生しません）</div>';
+                } else {
+                    let html = '<div style="font-size: 12px; color: #ffaa00; margin-bottom: 5px;">⚠️ 以下のキャッシュがサーバー上に存在し、課金対象になっています。不要なものは削除してください。</div>';
+
+                    data.cachedContents.forEach(c => {
+                        const createdStr = new Date(c.createTime).toLocaleString();
+                        const expireStr = new Date(c.expireTime).toLocaleString();
+                        const tokens = c.usageMetadata ? c.usageMetadata.totalTokenCount.toLocaleString() : '不明';
+                        // モデル名を取り出す (例: models/gemini-1.5-pro-002)
+                        const rawModel = c.model ? c.model.replace('models/', '') : '不明なモデル';
+
+                        html += `
+                            <div style="background: #222; border: 1px solid #555; border-radius: 6px; padding: 8px; margin-bottom: 8px;">
+                                <div style="font-size: 11px; color: #888; font-family: monospace;">ID: ${c.name}</div>
+                                <div style="font-size: 13px; color: #fff; margin: 3px 0;">
+                                    <b>モデル:</b> <span style="color:#aaffaa">${rawModel}</span><br>
+                                    <b>トークン数:</b> <span style="color:#ffccaa">${tokens}</span> トークン
+                                </div>
+                                <div style="font-size: 11px; color: #aaa;">作成: ${createdStr}<br>削除予定: <span style="color:#ff8888">${expireStr}</span></div>
+                                <button onclick="deleteSpecificCache('${c.name}')" style="margin-top: 6px; width: 100%; padding: 5px; background: #8a2b2b; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">🗑 このキャッシュを直接削除する</button>
+                            </div>
+                        `;
+                    });
+                    listContainer.innerHTML = html;
+                }
+
+            } catch (e) {
+                console.error(e);
+                listContainer.innerHTML = `<div style="color: #ff4444; font-size: 13px; text-align: center; padding: 10px;">取得エラー: ${e.message}</div>`;
+            } finally {
+                syncBtn.innerText = "🔄 サーバーのキャッシュを確認";
+                syncBtn.disabled = false;
+            }
+        };
+
+        window.deleteSpecificCache = async (cacheName) => {
+            if (!confirm("本当にこのキャッシュをGoogleサーバーから直接削除しますか？\n（現在使用中の場合はエラーになる可能性があります）")) return;
+
+            const apiKey = document.getElementById('api-key').value || localStorage.getItem('gemini_api_key');
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${cacheName}?key=${apiKey}`, {
+                    method: 'DELETE'
+                });
+
+                if (!res.ok) {
+                    const data = await res.json();
+                    if (data.error && data.error.code !== 404) {
+                        throw new Error(data.error.message || "削除APIエラー");
+                    }
+                }
+
+                alert("指定されたキャッシュを完全に削除しました！");
+
+                // ローカルのUIと記憶も同期（同じ名前のものがあれば消す）
+                const caches = window.getCaches();
+                let localDeleted = false;
+                for (let model in caches) {
+                    if (caches[model].name === cacheName) {
+                        delete caches[model];
+                        localDeleted = true;
+                    }
+                }
+                if (localDeleted) {
+                    localStorage.setItem('gemini_caches', JSON.stringify(caches));
+                    window.updateCacheUI();
+                }
+
+                // リストを再更新
+                window.syncServerCaches();
+
+            } catch (e) {
+                console.error(e);
+                alert("削除中にエラーが発生しました: " + e.message);
+            }
+        };
+
+        window.createCache = async () => {
+            const apiKey = document.getElementById('api-key').value;
+            const persona = document.getElementById('persona-setting').value;
+            const cacheText = document.getElementById('cache-text').value;
+            const files = cacheFilesArray;
+            const ttl = document.getElementById('cache-ttl').value;
+            const selModel = document.getElementById('model-select').value;
+            const loadingEl = document.getElementById('cache-loading');
+            const btnEl = document.getElementById('btn-create-cache');
+
+            if (!apiKey) return alert("まずはAPIキーを入力してください");
+            if (!cacheText && files.length === 0) return alert("キャッシュに含めるファイルかテキストを最低1つ指定してください");
+
+            loadingEl.style.display = 'block';
+            btnEl.disabled = true;
+
+            try {
+                let parts = [];
+                if (cacheText) parts.push({ text: cacheText });
+
+                // ファイルを直接Geminiのストレージにアップロード
+                for (let i = 0; i < files.length; i++) {
+                    const f = files[i];
+                    loadingEl.innerText = `アップロード中... ${f.name} (${i + 1}/${files.length})`;
+
+                    // 1. セッション開始
+                    const upRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: {
+                            'X-Goog-Upload-Protocol': 'resumable',
+                            'X-Goog-Upload-Command': 'start',
+                            'X-Goog-Upload-Header-Content-Length': f.size.toString(),
+                            'X-Goog-Upload-Header-Content-Type': f.type,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ file: { display_name: f.name } })
+                    });
+                    if (!upRes.ok) throw new Error("アップロード開始に失敗しました");
+                    const uploadUrl = upRes.headers.get('x-goog-upload-url');
+
+                    // 2. 実データの送信
+                    const upRes2 = await fetch(uploadUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Length': f.size.toString(),
+                            'X-Goog-Upload-Offset': '0',
+                            'X-Goog-Upload-Command': 'upload, finalize'
+                        },
+                        body: f
+                    });
+                    if (!upRes2.ok) throw new Error(`${f.name} のデータ送信に失敗しました`);
+                    const fileInfo = await upRes2.json();
+
+                    parts.push({
+                        fileData: { fileUri: fileInfo.file.uri, mimeType: f.type }
+                    });
+                }
+
+                loadingEl.innerText = `クラウド上でキャッシュ作成中...`;
+
+                const modelName = `models/${selModel}`;
+                const cacheReqBody = {
+                    model: modelName,
+                    contents: [{ role: "user", parts: parts }]
+                };
+                // 無期限（TTLを指定しない）以外のときはttlを設定
+                if (ttl !== "unlimited") {
+                    cacheReqBody.ttl = ttl;
+                }
+
+                // ※ ペルソナもキャッシュに巻き込む！通信量が減る
+                if (persona) {
+                    cacheReqBody.systemInstruction = { parts: [{ text: persona }] };
+                }
+
+                const cacheRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/cachedContents?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(cacheReqBody)
+                });
+                const cacheData = await cacheRes.json();
+                if (!cacheRes.ok || cacheData.error) throw new Error(cacheData.error ? cacheData.error.message : "キャッシュ作成APIエラー");
+
+                const caches = window.getCaches();
+                const metaInfo = {
+                    files: cacheFilesArray.map(f => f.name),
+                    hasText: !!cacheText
+                };
+
+                caches[modelName] = {
+                    name: cacheData.name,
+                    expireTime: cacheData.expireTime,
+                    meta: metaInfo
+                };
+                localStorage.setItem('gemini_caches', JSON.stringify(caches));
+
+                alert(`キャッシュの作成に大成功しました！\n有効期限: ${new Date(cacheData.expireTime).toLocaleString()}\n\n※このキャッシュには大量の背景設定が含まれています。\n※このモデル専用のキャッシュとして記憶されました！他のモデルと切り替えて使うことができます。\n※重複を防ぐため、「会話履歴を画面から消去（リセット）」してから新しくチャットを再開してください。(以降は勝手にキャッシュが乗ってくれます)`);
+                window.updateCacheUI();
+                cacheFilesArray = [];
+                window.updateCacheFileList();
+                document.getElementById('cache-text').value = "";
+
+            } catch (e) {
+                console.error(e);
+                alert("エラーが発生しました。\n・トークン数(文字換算で約10万文字)が32,768以上に満たない場合、エラーになります。Flashなどのモデルはもっと少なくてもOKな場合があります。\n\n詳細: " + e.message);
+            } finally {
+                loadingEl.style.display = 'none';
+                loadingEl.innerText = `処理中... (ファイルが大きいと数分かかります)`;
+                btnEl.disabled = false;
+            }
+        };
+
+        // ロードの最後にUIを再描画
+        window.updateCacheUI();
+
+        // ==========================================
+        // TTS (音声読み上げ) 関連の処理 (IndexedDB キャッシュ付き)
+        // ==========================================
+
+        // --- IndexedDB Helper ---
+        const DB_NAME = "GeminiTTSDatabase";
+        const DB_VERSION = 1;
+        const STORE_NAME = "audioCacheStore";
+
+        function openAudioDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function getCachedAudio(key) {
+            try {
+                const db = await openAudioDB();
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction(STORE_NAME, "readonly");
+                    const store = transaction.objectStore(STORE_NAME);
+                    const request = store.get(key);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            } catch (e) {
+                console.warn("IndexedDB Load Error:", e);
+                return null;
+            }
+        }
+
+        async function saveCachedAudio(key, float32Array, sampleRate) {
+            try {
+                const db = await openAudioDB();
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction(STORE_NAME, "readwrite");
+                    const store = transaction.objectStore(STORE_NAME);
+                    const request = store.put({ data: float32Array, sampleRate: sampleRate, timestamp: Date.now() }, key);
+                    request.onsuccess = () => resolve();
+                    request.onerror = () => reject(request.error);
+                });
+            } catch (e) {
+                console.warn("IndexedDB Save Error:", e);
+            }
+        }
+
+        window.clearAudioCache = async () => {
+            if (!confirm("保存されている音声キャッシュをすべて削除しますか？\n（再度再生する際に通信料が発生するようになります）")) return;
+            try {
+                const db = await openAudioDB();
+                const transaction = db.transaction(STORE_NAME, "readwrite");
+                const store = transaction.objectStore(STORE_NAME);
+                store.clear();
+                alert("音声キャッシュをすべて削除しました！");
+            } catch (e) {
+                alert("キャッシュの削除に失敗しました: " + e.message);
+            }
+        };
+
+        let audioCtx = null;
+        let currentSource = null;
+
+        window.playTTS = async (text, btnEl) => {
+            // もし「■」ボタン状態ならキャンセル処理として働く
+            if (btnEl.innerHTML === '■' && AppState.ttsAbortController) {
+                AppState.ttsAbortController.abort();
+                AppState.ttsAbortController = null;
+                btnEl.innerHTML = '🔊';
+                btnEl.classList.remove('stop-mode');
+                return;
+            }
+
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) return alert("APIキーが設定されていません。");
+
+            // 再生中なら止める
+            if (currentSource) {
+                try { currentSource.stop(); } catch (e) { }
+                currentSource = null;
+                // もし同じボタンを押したなら停止して終了
+                if (btnEl.innerHTML === '⏹️') {
+                    btnEl.innerHTML = '🔊';
+                    return;
+                }
+            }
+
+            const voiceName = localStorage.getItem('gemini_tts_voice') || 'Puck';
+            const ttsStyle = localStorage.getItem('gemini_tts_style') || 'Read aloud in a warm and friendly tone: ';
+
+            // --- キャッシュキーの生成 ---
+            // テキストから日付部分（先頭の '2026年x月y日 hh時mm分\n\n'）を除外する簡易処理
+            let cleanText = text;
+            const match = text.match(/^\d{4}年\d{1,2}月\d{1,2}日　\d{1,2}時\d{1,2}分\n\n/);
+            if (match) {
+                cleanText = text.substring(match[0].length);
+            }
+            // 不要な記号やMarkdownを除去
+            cleanText = cleanText.replace(/[\*#_]/g, '');
+
+            // テキストとボイス名とスタイル指示を混ぜて一意のキーにする
+            const cacheKey = `tts_${btoa(encodeURIComponent(voiceName + "|" + ttsStyle + "|" + cleanText.substring(0, 500)))}`;
+
+            // ボタンをローディング中（兼停止ボタン）に
+            if (AppState.ttsAbortController) AppState.ttsAbortController.abort();
+            AppState.ttsAbortController = new AbortController();
+
+            const originalText = '🔊';
+            btnEl.innerHTML = '■';
+            btnEl.classList.add('stop-mode');
+            btnEl.disabled = false; // クリックしてキャンセルできるように有効化
+
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+
+                // 1. IndexedDBからキャッシュを探す
+                const cached = await getCachedAudio(cacheKey);
+
+                if (cached && cached.data) {
+                    try {
+                        // キャッシュがあった場合はAPIを叩かずに即再生
+                        const binaryStr = atob(cached.data);
+                        const numSamples = binaryStr.length / 2;
+                        const float32Array = new Float32Array(numSamples);
+
+                        for (let i = 0; i < numSamples; i++) {
+                            const low = binaryStr.charCodeAt(i * 2);
+                            const high = binaryStr.charCodeAt(i * 2 + 1);
+                            let int16 = low | (high << 8);
+                            if (int16 >= 0x8000) int16 -= 0x10000;
+                            float32Array[i] = int16 / 32768.0;
+                        }
+
+                        const buffer = audioCtx.createBuffer(1, numSamples, cached.sampleRate);
+                        buffer.getChannelData(0).set(float32Array);
+
+                        currentSource = audioCtx.createBufferSource();
+                        currentSource.buffer = buffer;
+                        currentSource.connect(audioCtx.destination);
+
+                        btnEl.innerHTML = '⏹️';
+                        btnEl.classList.remove('stop-mode');
+                        btnEl.disabled = false;
+
+                        currentSource.onended = () => {
+                            btnEl.innerHTML = '🔊';
+                            currentSource = null;
+                        };
+
+                        currentSource.start();
+                        return; // ここで終了（API通信はしない）
+                    } catch (decodeError) {
+                        console.warn("キャッシュのデコードに失敗しました。再生成します:", decodeError);
+                        // 壊れたキャッシュを削除して、API通信にフォールバックする
+                        try {
+                            const db = await openAudioDB();
+                            const transaction = db.transaction(STORE_NAME, "readwrite");
+                            transaction.objectStore(STORE_NAME).delete(cacheKey);
+                        } catch (e) { }
+                    }
+                }
+
+                // キャッシュがなかった場合はAPI通信を行う
+                const reqBody = {
+                    contents: [{
+                        role: "user",
+                        parts: [{ text: `${ttsStyle}\n\n${cleanText}` }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: {
+                                    voiceName: voiceName
+                                }
+                            }
+                        }
+                    }
+                };
+
+                const ttsModelToUse = localStorage.getItem('gemini_tts_model') || 'gemini-2.5-pro-preview-tts';
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ttsModelToUse}:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(reqBody),
+                    signal: AppState.ttsAbortController.signal
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error ? data.error.message : "TTS APIエラー");
+
+                const inlineData = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+                if (inlineData && inlineData.data) {
+                    if (!audioCtx) {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+
+                    if (inlineData.mimeType && (inlineData.mimeType.startsWith('audio/pcm') || inlineData.mimeType.startsWith('audio/L16'))) {
+                        let sampleRate = 24000; // Gemini TTS 規定
+                        const rateMatch = inlineData.mimeType.match(/rate=(\d+)/);
+                        if (rateMatch) sampleRate = parseInt(rateMatch[1], 10);
+
+                        // Base64をデコードして16bit PCMとしてFloat32に変換
+                        const binaryStr = atob(inlineData.data);
+                        const numSamples = binaryStr.length / 2;
+                        const float32Array = new Float32Array(numSamples);
+
+                        for (let i = 0; i < numSamples; i++) {
+                            const low = binaryStr.charCodeAt(i * 2);
+                            const high = binaryStr.charCodeAt(i * 2 + 1);
+                            let int16 = low | (high << 8);
+                            if (int16 >= 0x8000) int16 -= 0x10000;
+                            float32Array[i] = int16 / 32768.0;
+                        }
+
+                        // --- キャッシュに保存 (IndexedDB) ---
+                        // 非同期で裏でこっそり保存しておく (スマホ互換のため生Base64のまま保存)
+                        saveCachedAudio(cacheKey, inlineData.data, sampleRate);
+
+                        const buffer = audioCtx.createBuffer(1, numSamples, sampleRate);
+                        buffer.getChannelData(0).set(float32Array);
+
+                        currentSource = audioCtx.createBufferSource();
+                        currentSource.buffer = buffer;
+                        currentSource.connect(audioCtx.destination);
+                    } else {
+                        throw new Error(`サポートされていない音声形式です: ${inlineData.mimeType}`);
+                    }
+
+                    // 再生中は停止ボタンにする
+                    btnEl.innerHTML = '⏹️';
+                    btnEl.disabled = false;
+
+                    currentSource.onended = () => {
+                        btnEl.innerHTML = '🔊';
+                        currentSource = null;
+                    };
+
+                    currentSource.start();
+                } else {
+                    throw new Error("音声データが返されませんでした。");
+                }
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    return; // キャンセルされたら単に無視
+                }
+                console.error(error);
+                alert("音声読み上げエラー: " + error.message);
+                btnEl.innerHTML = originalText;
+                btnEl.classList.remove('stop-mode');
+                btnEl.disabled = false;
+            } finally {
+                if (AppState.ttsAbortController && btnEl.innerHTML === '■') {
+                    AppState.ttsAbortController = null;
+                    btnEl.innerHTML = originalText;
+                    btnEl.classList.remove('stop-mode');
+                }
+            }
+        };
+
+        // ==========================================
+        // 再生成関連の処理
+        // ==========================================
+        window.regenerateLastMessage = async (msgDiv, aiText) => {
+            // 現在の履歴が最低2つ（ユーザー、AI）あるか確認
+            if (AppState.chatHistory.length < 2) {
+                alert("再生成できる会話履歴がありません。");
+                return;
+            }
+
+            // クリックしたのが「一番最後のAIメッセージ」かチェック
+            const lastAiMsg = AppState.chatHistory[AppState.chatHistory.length - 1];
+            if (lastAiMsg.role !== 'model' || !lastAiMsg.parts[0].text.includes(aiText)) {
+                alert("再生成できるのは、一番最後のAIの返信だけです。");
+                return;
+            }
+
+            if (!confirm("直前のAIの返答を取り消して、もう一度生成し直しますか？\n（※通信料が新たに発生します）")) return;
+
+            // 1. 直近のAIメッセージを履歴と画面から削除
+            const poppedAi = AppState.chatHistory.pop();
+            AppState.totalCharCount -= (poppedAi.parts[0].text.length || 0);
+            msgDiv.remove();
+
+            // 2. その前にあるユーザーのメッセージを取得し、履歴と画面から削除
+            const poppedUser = AppState.chatHistory.pop();
+            // 本来ならユーザーの画面上の文字も消すべきだが、sendMessageの中身を使いまわすため、
+            // 「一番最後のuserのDOM」を探して消す
+            const allMsgs = document.querySelectorAll('.msg');
+            let lastUserDom = null;
+            for (let i = allMsgs.length - 1; i >= 0; i--) {
+                if (allMsgs[i].classList.contains('user')) {
+                    lastUserDom = allMsgs[i];
+                    break;
+                }
+            }
+            if (lastUserDom) lastUserDom.remove();
+
+            AppState.totalCharCount -= (poppedUser.parts[0].text.length || 0);
+            updateCharCount();
+
+            // 3. ユーザーのテキストをtextareaに戻して、再度sendMessageを発火させる
+            Elements.textarea.value = poppedUser.parts[0].text;
+            Elements.textarea.style.height = 'auto'; // 再展開
+            Elements.textarea.style.height = (Elements.textarea.scrollHeight) + 'px';
+
+            saveHistory(); // ここで一旦保存
+
+            // 少し待ってから送信（UI描画のため）
+            setTimeout(() => {
+                sendMessage();
+            }, 100);
+        };
+
+        // ==========================================
+        // ユーザーのプロンプトを再送信する処理
+        // ==========================================
+        window.resendUserMessage = (text) => {
+            // 現在入力欄にあるテキストはいったん退避させたほうが親切かもしれないが、
+            // そのまま上書きして送信するシンプルな挙動にする
+            Elements.textarea.value = text;
+            Elements.textarea.style.height = 'auto';
+            Elements.textarea.style.height = (Elements.textarea.scrollHeight) + 'px';
+            sendMessage();
+        };
+
+    </script>
+</body>
+
+</html>
